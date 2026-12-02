@@ -658,152 +658,143 @@ function ProjectCard({
         enableMagnetism
         clickEffect
       >
-              {/* GSAP-driven cinematic camera is wired to the card root here. */}
-      {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-      <a
-        href={`/portfolio/${project.slug}`}
-        className="flex h-full flex-col"
-        data-card-accent-root={accent}
-        onMouseEnter={() => {
-          if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
-          const root = (document.querySelector('[data-card-root]') ?? document) as HTMLElement;
-          cardCameraStart(root, accent);
-        }}
-        onMouseLeave={() => {
-          if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
-          const root = (document.querySelector('[data-card-root]') ?? document) as HTMLElement;
-          cardCameraLeave(root);
-        }}
-      >
-        <motion.div
-          variants={choreo.media}
-          className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-[#0D0D0D] p-4 sm:p-5"
-          data-card-root
+        {/* Cinematic camera is wired to the card root on hover. */}
+        {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+        <a
+          href={`/portfolio/${project.slug}`}
+          className="flex h-full flex-col"
+          data-card-accent-root={accent}
+          onMouseEnter={() => {
+            if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
+            const root = (document.querySelector('[data-card-root]') ?? document) as HTMLElement;
+            cardCameraStart(root, accent);
+          }}
+          onMouseLeave={() => {
+            if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
+            const root = (document.querySelector('[data-card-root]') ?? document) as HTMLElement;
+            cardCameraLeave(root);
+          }}
         >
-          {/* Cinematic media layer: parallax camera + accent sweeps + grain + timecode */}
           <motion.div
-            variants={choreo.camera}
-            initial="hidden"
-            whileInView="visible"
-            whileHover={choreo.camera.hoverCamera}
-            viewport={{ once: true, margin: "-40px" }}
-            className="relative z-10 h-full w-full"
-            style={{
-              perspective: 720,
-              transformStyle: 'preserve-3d',
-              transformBox: 'fill-box',
-              // CSS-driven accent channels, targeted by GSAP when present
-              '--accent-sweep-opacity': 0,
-              '--accent-grain-opacity': 0,
-              '--accent-timecode-opacity': 0,
-            }}
-            ref={(node) => {
-              if (!node || !project.image) return;
-              (node as HTMLElement & { _cinemaMedia?: HTMLElement })._cinemaMedia = node;
-            }}
+            variants={choreo.media}
+            className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-[#0D0D0D] p-4 sm:p-5"
+            data-card-root
           >
-            <CinematicMediaBox project={project} index={index} choreo={choreo} accent={accent} />
-
-            <motion.div variants={choreo.mock} className="flex h-full w-full items-center justify-center will-change-transform">
-              {project.image ? (
-                <img
-                  src={project.image}
-                  alt={project.title}
-                  loading="lazy"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <CardTilt maxTilt={3} scale={1.01} className="h-full w-full">
-                  <ProjectMockup projectSlug={project.slug} category={project.category} fitHeight />
-                </CardTilt>
-              )}
-            </motion.div>
-
-            {/* Per-card accent bar along the top edge */}
-            <div className="absolute top-0 left-0 h-[2px] w-0 transition-all duration-500 group-hover:w-full" style={{ backgroundColor: accent }} />
-
-            {/* Liquid gradient overlay on hover */}
-            {/* Liquid gradient overlay on hover — pulled inside `CinematicMediaBox` when GSAP drives the camera. */}
-
-            {/* Reveal-up indicator */}
-            <div className="absolute right-5 bottom-5 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur-sm opacity-0 transition-all duration-300 group-hover:opacity-100 group-hover:scale-100 scale-90">
-              <ArrowUpRight className="h-4 w-4 text-white/70" />
-            </div>
-
-            {/* Timecode-style exposure counter — corner composited through media layer */}
+            {/* Cinematic media layer: parallax camera + accent sweeps + grain + timecode */}
             <motion.div
-              className="absolute top-2 right-2 flex h-5 w-24 items-center justify-between gap-2 rounded bg-black/40 px-2 text-[10px] font-mono text-white/60"
+              variants={choreo.camera}
+              initial="hidden"
+              whileInView="visible"
+              whileHover={choreo.camera.hoverCamera}
+              viewport={{ once: true, margin: "-40px" }}
+              className="relative z-10 h-full w-full"
               style={{
-                opacity: 0,
-                background: `linear-gradient(90deg, ${accent}1A 0%, transparent 40%)`,
+                perspective: 720,
+                transformStyle: 'preserve-3d',
+                transformBox: 'fill-box',
+                // CSS-driven accent channels, targeted by GSAP when present
+                '--accent-sweep-opacity': 0,
+                '--accent-grain-opacity': 0,
+                '--accent-timecode-opacity': 0,
               }}
-              animate={{ opacity: 0 }}
-              whileHover={{ opacity: 1, transition: { duration: 0.4 } }}
+              ref={(node) => {
+                if (!node || !project.image) return;
+                (node as HTMLElement & { _cinemaMedia?: HTMLElement })._cinemaMedia = node;
+              }}
             >
-              <span className="tracking-widest">REC</span>
-              <span style={{ color: accent }} className="tracking-wider">00:00:00</span>
-            </motion.div>
+              <CinematicMediaBox project={project} index={index} choreo={choreo} accent={accent} />
 
-            {/* Accent key-light indicator — bottom-right corner */}
-            <motion.div
-              className="absolute bottom-2 right-2 flex h-4 w-4 items-center justify-center rounded-full"
-              style={{ background: accent }}
-            />
-          </motion.div>
-        <div className="flex flex-1 flex-col p-5 sm:p-6">
-          <motion.div variants={choreo.item} className="mb-2 flex items-center gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: accent }}>{project.category}</span>
-        {/* Per-card accent color used by the cinematic light sweep + overlays */
-        <span aria-hidden="true" className="sr-only" data-card-accent-definition={accent} />
-            <span className="text-[11px] text-white/10">&middot;</span>
-            <span className="text-[11px] text-white/25">{project.year}</span>
-          </motion.div>
-          <motion.h3 variants={choreo.item} className="mb-2 text-base font-semibold text-white sm:text-lg">
-            <LiquidProjectTitle accent={accent}>{project.title}</LiquidProjectTitle>
-          </motion.h3>
-          <motion.p variants={choreo.item} className="mb-4 line-clamp-3 text-sm leading-relaxed text-white/35">{project.description}</motion.p>
-          <motion.div variants={choreo.item} className="mb-4 flex flex-wrap items-center gap-2">
-            {project.liveUrl ? (
-              <a
-                href={project.liveUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-white/50 transition-colors hover:border-[#A78BFA]/40 hover:text-[#CDBBFF]"
+              <motion.div variants={choreo.mock} className="flex h-full w-full items-center justify-center will-change-transform">
+                {project.image ? (
+                  <img
+                    src={project.image}
+                    alt={project.title}
+                    loading="lazy"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <CardTilt maxTilt={3} scale={1.01} className="h-full w-full">
+                    <ProjectMockup projectSlug={project.slug} category={project.category} fitHeight />
+                  </CardTilt>
+                )}
+              </motion.div>
+
+              {/* Per-card accent bar along the top edge */}
+              <div className="absolute top-0 left-0 h-[2px] w-0 transition-all duration-500 group-hover:w-full" style={{ backgroundColor: accent }} />
+
+              {/* Liquid gradient overlay on hover — pulled inside `CinematicMediaBox` when GSAP drives the camera. */}
+
+              {/* Reveal-up indicator */}
+              <div className="absolute right-5 bottom-5 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur-sm opacity-0 transition-all duration-300 group-hover:opacity-100 group-hover:scale-100 scale-90">
+                <ArrowUpRight className="h-4 w-4 text-white/70" />
+              </div>
+
+              {/* Timecode-style exposure counter — corner composited through media layer */}
+              <div
+                className="absolute top-2 right-2 flex h-5 w-24 items-center justify-between gap-2 rounded bg-black/40 px-2 text-[10px] font-mono text-white/60"
+                style={{
+                  opacity: 0,
+                  background: `linear-gradient(90deg, ${accent}1A 0%, transparent 40%)`,
+                }}
               >
-                <Globe className="h-3 w-3" /> Live
-              </a>
-            ) : (
-              <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-1 text-[11px] font-medium text-white/25">
-                <Globe className="h-3 w-3" /> Live
-              </span>
-            )}
-            {project.repoUrl ? (
-              <a
-                href={project.repoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-white/50 transition-colors hover:border-[#A78BFA]/40 hover:text-[#CDBBFF]"
-              >
-                <Github className="h-3 w-3" /> GitHub
-              </a>
-            ) : (
-              <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-1 text-[11px] font-medium text-white/25">
-                <Github className="h-3 w-3" /> Private
-              </span>
-            )}
-          </motion.div>
-          <motion.div variants={choreo.tags} className="mt-auto flex flex-wrap gap-1.5">
-            {project.technologies.map((t) => (
-              <motion.span key={t} variants={choreo.tag} className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-white/30">{t}</motion.span>
-            ))}
-          </motion.div>
-        </div>
-      </a>
-      </ParticleCard>
-    </motion.div>
-  );
+                <span className="tracking-widest">REC</span>
+                <span style={{ color: accent }} className="tracking-wider">00:00:00</span>
+              </div>
+            </motion.div>
+            <div className="flex flex-1 flex-col p-5 sm:p-6">
+              <motion.div variants={choreo.item} className="mb-2 flex items-center gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: accent }}>{project.category}</span>
+                {/* Per-card accent color used by the cinematic light sweep + overlays */}
+                <span aria-hidden="true" className="sr-only" data-card-accent-definition={accent} />
+                <span className="text-[11px] text-white/10">&middot;</span>
+                <span className="text-[11px] text-white/25">{project.year}</span>
+              </motion.div>
+              <motion.h3 variants={choreo.item} className="mb-2 text-base font-semibold text-white sm:text-lg">
+                <LiquidProjectTitle accent={accent}>{project.title}</LiquidProjectTitle>
+              </motion.h3>
+              <motion.p variants={choreo.item} className="mb-4 line-clamp-3 text-sm leading-relaxed text-white/35">{project.description}</motion.p>
+              <motion.div variants={choreo.item} className="mb-4 flex flex-wrap items-center gap-2">
+                {project.liveUrl ? (
+                  <a
+                    href={project.liveUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-white/50 transition-colors hover:border-[#A78BFA]/40 hover:text-[#CDBBFF]"
+                  >
+                    <Globe className="h-3 w-3" /> Live
+                  </a>
+                ) : (
+                  <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-1 text-[11px] font-medium text-white/25">
+                    <Globe className="h-3 w-3" /> Live
+                  </span>
+                )}
+                {project.repoUrl ? (
+                  <a
+                    href={project.repoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-white/50 transition-colors hover:border-[#A78BFA]/40 hover:text-[#CDBBFF]"
+                  >
+                    <Github className="h-3 w-3" /> GitHub
+                  </a>
+                ) : (
+                  <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-1 text-[11px] font-medium text-white/25">
+                    <Github className="h-3 w-3" /> Private
+                  </span>
+                )}
+              </motion.div>
+              <motion.div variants={choreo.tags} className="mt-auto flex flex-wrap gap-1.5">
+                {project.technologies.map((t) => (
+                  <motion.span key={t} variants={choreo.tag} className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-white/30">{t}</motion.span>
+                ))}
+              </motion.div>
+            </div>
+          </a>
+        </ParticleCard>
+      </motion.div>
+    );
 }
 
 export default function Portfolio() {

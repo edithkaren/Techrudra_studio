@@ -88,40 +88,14 @@ function ServiceCard({
         className="group relative flex w-full flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-[#111111] p-6 text-left transition-all duration-300 hover:border-white/[0.12] hover:bg-[#141414] sm:p-8"
         data-service-accent-root={accent}
         onMouseEnter={() => {
-          if (typeof window === 'undefined' || !('gsap' in window)) return;
           const card = (document.querySelector('[data-service-accent-root]') ?? document) as HTMLElement;
-          const accentAtRoot = card && (card as any)._serviceAccent ? (card as any)._serviceAccent : accent;
-          const gsapAccentSweep = (target: Target, vars: TweenVars) => {
-            if (!('gsap' in window)) return;
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            (window as any).gsap.to(target, {
-              ...vars,
-              duration: 0.6,
-              ease: 'power2.out',
-              overwrite: 'auto',
-            });
-          };
-          // Cache accent on the root so accent-by-card reads it without re-querying.
           (card as any)._serviceAccent = accent;
-
           gsapAccentSweep(card, { '--service-sweep-opacity': 0.95 });
           gsapAccentSweep(card, { '--service-timecode-opacity': 1 });
         }}
         onMouseLeave={() => {
-          if (typeof window === 'undefined' || !('gsap' in window)) return;
           const card = (document.querySelector('[data-service-accent-root]') ?? document) as HTMLElement;
-          const gsapAccentSweepOut = (target: Target, vars: TweenVars) => {
-            if (!('gsap' in window)) return;
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            (window as any).gsap.to(target, {
-              ...vars,
-              duration: 0.4,
-              ease: 'power2.out',
-              overwrite: 'auto',
-            });
-          };
-          gsapAccentSweepOut(card, { '--service-sweep-opacity': 0 });
-          gsapAccentSweepOut(card, { '--service-timecode-opacity': 0 });
+          gsapAccentSweepOut(card, { '--service-sweep-opacity': 0, '--service-timecode-opacity': 0 });
         }}
       >
           {/* Liquid blob glow on hover — accent-keyed */}
