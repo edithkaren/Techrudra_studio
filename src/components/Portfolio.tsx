@@ -696,7 +696,7 @@ function ProjectCard({
             if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
             const root = (document.querySelector('[data-card-root]') ?? null) as HTMLElement | null;
             if (!root) return;
-            cardCameraLeave(root);
+            cardCameraLeave(root, accent);
           }}
         >
           <motion.div
