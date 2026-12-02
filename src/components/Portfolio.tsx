@@ -24,16 +24,7 @@ const VIOLET_RGB = "167, 139, 250"; // #A78BFA — theme accent for MagicBento e
 // Cinematic camera switch. GSAP ships in this build, so we can use it for
 // per-card camera moves; fall back to Framer Motion so the section never
 // degrades if GSAP is ever removed.
-const MAGIC_BENTO_CINEMATIC = (() => {
-  if (typeof window === 'undefined') return 'framer';
-  try {
-    // eslint-disable-next-line no-underscore-dangle
-    const gsap = (window as unknown as { gsap?: unknown }).gsap;
-    return gsap && typeof gsap.to === 'function' ? 'gsap' : 'framer';
-  } catch {
-    return 'framer';
-  }
-})();
+const MAGIC_BENTO_CINEMATIC = 'framer';
 
 const accentColors: Record<string, string> = {
   Websites: "#A78BFA", AI: "#60A5FA", Branding: "#FB923C",
@@ -61,6 +52,11 @@ interface Choreo {
   tags: Variants;
   tag: Variants;
   exitCard: TargetAndTransition;
+  camera: {
+    hidden: TargetAndTransition;
+    visible: TargetAndTransition;
+    hoverCamera: TargetAndTransition;
+  };
 }
 
 function buildChoreography(reduced: boolean): Choreo {
@@ -222,7 +218,7 @@ type AccentLoc = {
 };
 
 function accentByCard(card: HTMLElement): string {
-  const def = card.querySelector('[data-card-accent-definition]');
+  const def = card?.querySelector('[data-card-accent-definition]');
   if (!def || !(def instanceof HTMLElement)) return '#A78BFA';
   return (def.getAttribute('data-card-accent-definition') ?? '#A78BFA');
 }
@@ -440,6 +436,8 @@ function CinematicMediaBox({
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const accentAtRoot = mediaRoot && (mediaRoot as any)['_cinemaAccent'] ? (mediaRoot as any)['_cinemaAccent'] : accent;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const accentAtRoot = mediaRoot && (mediaRoot as any)['_cinemaAccent'] ? (mediaRoot as any)['_cinemaAccent'] : accent;
 
   return (
     <div
@@ -522,6 +520,13 @@ interface gsap {
     vars: TweenVars,
     position?: Position,
   ): gsap.core.Tween;
+    fromTo(
+    target: Target,
+    fromVars: TweenVars,
+    toVars: TweenVars,
+    vars: TweenVars,
+    position?: Position,
+  ): gsap.core.Tween;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -537,6 +542,24 @@ type Target = string | HTMLElement | gsap.core.Tween | NodeListOf<HTMLElement>;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Position = string | number | gsap.core.Tween | TweenVars;
+
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+interface gsap.core.Tween {
+  kill(overwrite: string | boolean): void;
+}
+
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type TweenVars = Record<string, any>;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Target = string | HTMLElement | gsap.core.Tween | NodeListOf<HTMLElement>;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Position = string | number | gsap.core.Tween | TweenVars;
+
+
 
 /* "Coming soon" placeholder card with animated shimmer */
 function ComingSoonCard({ project, index, choreo }: { project: PortfolioProject; index: number; choreo: Choreo }) {
@@ -659,19 +682,20 @@ function ProjectCard({
         clickEffect
       >
         {/* Cinematic camera is wired to the card root on hover. */}
-        {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
         <a
           href={`/portfolio/${project.slug}`}
           className="flex h-full flex-col"
           data-card-accent-root={accent}
           onMouseEnter={() => {
             if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
-            const root = (document.querySelector('[data-card-root]') ?? document) as HTMLElement;
+            const root = (document.querySelector('[data-card-root]') ?? null) as HTMLElement | null;
+            if (!root) return;
             cardCameraStart(root, accent);
           }}
           onMouseLeave={() => {
             if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
-            const root = (document.querySelector('[data-card-root]') ?? document) as HTMLElement;
+            const root = (document.querySelector('[data-card-root]') ?? null) as HTMLElement | null;
+            if (!root) return;
             cardCameraLeave(root);
           }}
         >
@@ -740,61 +764,63 @@ function ProjectCard({
                 <span className="tracking-widest">REC</span>
                 <span style={{ color: accent }} className="tracking-wider">00:00:00</span>
               </div>
-            </motion.div>
-            <div className="flex flex-1 flex-col p-5 sm:p-6">
-              <motion.div variants={choreo.item} className="mb-2 flex items-center gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: accent }}>{project.category}</span>
-                {/* Per-card accent color used by the cinematic light sweep + overlays */}
-                <span aria-hidden="true" className="sr-only" data-card-accent-definition={accent} />
-                <span className="text-[11px] text-white/10">&middot;</span>
-                <span className="text-[11px] text-white/25">{project.year}</span>
-              </motion.div>
-              <motion.h3 variants={choreo.item} className="mb-2 text-base font-semibold text-white sm:text-lg">
-                <LiquidProjectTitle accent={accent}>{project.title}</LiquidProjectTitle>
-              </motion.h3>
-              <motion.p variants={choreo.item} className="mb-4 line-clamp-3 text-sm leading-relaxed text-white/35">{project.description}</motion.p>
-              <motion.div variants={choreo.item} className="mb-4 flex flex-wrap items-center gap-2">
-                {project.liveUrl ? (
-                  <a
-                    href={project.liveUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-white/50 transition-colors hover:border-[#A78BFA]/40 hover:text-[#CDBBFF]"
-                  >
-                    <Globe className="h-3 w-3" /> Live
-                  </a>
-                ) : (
-                  <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-1 text-[11px] font-medium text-white/25">
-                    <Globe className="h-3 w-3" /> Live
-                  </span>
-                )}
-                {project.repoUrl ? (
-                  <a
-                    href={project.repoUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-white/50 transition-colors hover:border-[#A78BFA]/40 hover:text-[#CDBBFF]"
-                  >
-                    <Github className="h-3 w-3" /> GitHub
-                  </a>
-                ) : (
-                  <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-1 text-[11px] font-medium text-white/25">
-                    <Github className="h-3 w-3" /> Private
-                  </span>
-                )}
-              </motion.div>
-              <motion.div variants={choreo.tags} className="mt-auto flex flex-wrap gap-1.5">
-                {project.technologies.map((t) => (
-                  <motion.span key={t} variants={choreo.tag} className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-white/30">{t}</motion.span>
-                ))}
-              </motion.div>
-            </div>
-          </a>
-        </ParticleCard>
-      </motion.div>
-    );
+          </motion.div>
+        </motion.div>
+
+        <div className="flex flex-1 flex-col p-5 sm:p-6">
+          <motion.div variants={choreo.item} className="mb-2 flex items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: accent }}>{project.category}</span>
+            <span aria-hidden="true" className="sr-only" data-card-accent-definition={accent} />
+            <span className="text-[11px] text-white/10">&middot;</span>
+            <span className="text-[11px] text-white/25">{project.year}</span>
+          </motion.div>
+
+          <motion.h3 variants={choreo.item} className="mb-2 text-base font-semibold text-white sm:text-lg">
+            <LiquidProjectTitle accent={accent}>{project.title}</LiquidProjectTitle>
+          </motion.h3>
+          <motion.p variants={choreo.item} className="mb-4 line-clamp-3 text-sm leading-relaxed text-white/35">{project.description}</motion.p>
+          <motion.div variants={choreo.item} className="mb-4 flex flex-wrap items-center gap-2">
+            {project.liveUrl ? (
+              <a
+                href={project.liveUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-white/50 transition-colors hover:border-[#A78BFA]/40 hover:text-[#CDBBFF]"
+              >
+                <Globe className="h-3 w-3" /> Live
+              </a>
+            ) : (
+              <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-1 text-[11px] font-medium text-white/25">
+                <Globe className="h-3 w-3" /> Live
+              </span>
+            )}
+            {project.repoUrl ? (
+              <a
+                href={project.repoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] font-medium text-white/50 transition-colors hover:border-[#A78BFA]/40 hover:text-[#CDBBFF]"
+              >
+                <Globe className="h-3 w-3" /> GitHub
+              </a>
+            ) : (
+              <span className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-1 text-[11px] font-medium text-white/25">
+                <Globe className="h-3 w-3" /> Private
+              </span>
+            )}
+          </motion.div>
+
+          <motion.div variants={choreo.tags} className="mt-auto flex flex-wrap gap-1.5">
+            {project.technologies.map((t) => (
+              <motion.span key={t} variants={choreo.tag} className="rounded-full bg-white/[0.05] px-2.5 py-0.5 text-[11px] font-medium text-white/30">{t}</motion.span>
+            ))}
+          </motion.div>
+        </div>
+      </ParticleCard>
+    </motion.div>
+  );
 }
 
 export default function Portfolio() {
@@ -804,9 +830,15 @@ export default function Portfolio() {
   const gridRef = useRef<HTMLDivElement | null>(null);
   const filtered = active === "All" ? portfolioProjects : portfolioProjects.filter((p) => p.category === active);
 
+  const reduce = useReducedMotion() ?? false;
+  const choreo = useMemo(() => buildChoreography(reduce), [reduce]);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const filtered = active === "All" ? portfolioProjects : portfolioProjects.filter((p) => p.category === active);
+
   return (
-    <section id="portfolio" className="bg-[#0A0A0A] px-6 py-24 sm:py-32 lg:px-10">
-      <div className="mx-auto max-w-7xl">
+    <section id="portfolio" className="bg-[#0A0A0A] px-6 py-24 sm:py-32 lg:px-10 relative min-h-screen">
+      <GlobalSpotlight />
+      <div className="mx-auto max-w-7xl relative">
         {/* Header choreography: letters → words → drawn rule */}
         <motion.div
           variants={choreo.header}
