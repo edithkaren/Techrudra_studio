@@ -21,6 +21,20 @@ import { ParticleCard, GlobalSpotlight } from "@/components/MagicBento";
 
 const VIOLET_RGB = "167, 139, 250"; // #A78BFA — theme accent for MagicBento effects
 
+// Cinematic camera switch. GSAP ships in this build, so we can use it for
+// per-card camera moves; fall back to Framer Motion so the section never
+// degrades if GSAP is ever removed.
+const MAGIC_BENTO_CINEMATIC = (() => {
+  if (typeof window === 'undefined') return 'framer';
+  try {
+    // eslint-disable-next-line no-underscore-dangle
+    const gsap = (window as unknown as { gsap?: unknown }).gsap;
+    return gsap && typeof gsap.to === 'function' ? 'gsap' : 'framer';
+  } catch {
+    return 'framer';
+  }
+})();
+
 const accentColors: Record<string, string> = {
   Websites: "#A78BFA", AI: "#60A5FA", Branding: "#FB923C",
   Video: "#F87171", Marketing: "#2DD4BF",
@@ -88,6 +102,22 @@ function buildChoreography(reduced: boolean): Choreo {
     },
     /* Eyebrow letters rise out of an invisible mask, one by one */
     letters: { hidden: {}, visible: { transition: { staggerChildren: 0.035 } } },
+    /* ---- Cinematic camera passes (applied to the card media layer) ---- */
+    // These are read by `CinematicMediaBox` on each card.
+    camera: {
+      hidden: { y: 48, scale: 0.94, opacity: 0 },
+      visible: {
+        y: 0,
+        scale: 1,
+        opacity: 1,
+        transition: { duration: 0.9, ease: [0.22, 1, 0.36, 1], staggerChildren: 0.06 },
+      },
+      hoverCamera: {
+        y: -6,
+        scale: 1.01,
+        transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] },
+      },
+    },
     letter: {
       hidden: { y: "115%", rotate: 8 },
       visible: { y: "0%", rotate: 0, transition: { duration: 0.65, ease: EASE } },
@@ -137,6 +167,10 @@ function buildChoreography(reduced: boolean): Choreo {
       hidden: { scale: 1.18 },
       visible: { scale: 1, transition: { duration: 1.15, ease: EASE } },
     },
+    /* Hover composition primitives */
+    hoverSweep: {
+      visible: { opacity: 1, transition: { duration: 0.6, ease: EASE } },
+    },
     item: {
       hidden: { opacity: 0, y: 18 },
       visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: EASE } },
@@ -177,6 +211,332 @@ function FilterPill({
     </motion.button>
   );
 }
+
+/* ============================================================ */
+/*  Cinematic media layer — uses GSAP only when available */
+/* ============================================================ */
+
+type AccentLoc = {
+  id: string;
+  color: string;
+};
+
+function accentByCard(card: HTMLElement): string {
+  const def = card.querySelector('[data-card-accent-definition]');
+  if (!def || !(def instanceof HTMLElement)) return '#A78BFA';
+  return (def.getAttribute('data-card-accent-definition') ?? '#A78BFA');
+}
+
+/**
+ * A single, inflight GSAP animation for a card. Only one lifecycle is tracked
+ * per card so hover starts never stack on top of entry animations.
+ */
+interface CardCameraState {
+  active: boolean;
+  onViewTween: gsap.core.Tween | null;
+  hoverTween: gsap.core.Tween | null;
+}
+
+function cardCameraCleanup(card: HTMLElement): void {
+  const state = (card as HTMLElement & { _cinema?: CardCameraState })._cinema;
+  if (!state) return;
+  state.onViewTween?.kill();
+  state.hoverTween?.kill();
+}
+
+function cardCameraStart(card: HTMLElement, accent: string): void {
+  // Cache the accent on the root so `CinematicMediaBox` can read it without
+  // re-querying the DOM hierarchy on every hover.
+  (card as HTMLElement & { _cinemaAccent?: string })._cinemaAccent = accent;
+
+  const state = (card as HTMLElement & { _cinema?: CardCameraState })._cinema;
+  if (!state) return;
+
+  const mediaEl = (card as HTMLElement & { _cinemaMedia?: HTMLElement })._cinemaMedia;
+  if (!mediaEl) return;
+
+  if (MAGIC_BENTO_CINEMATIC === 'gsap') {
+    const rect = mediaEl.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+
+    // Accent-by-card stimulus: when GSAP is present we can key the sweep to
+    // the card's own palette by reaching back through the card root.
+    const cardAccent = accentByCard(card);
+
+    // Entry: a real parallax camera move — y + camera "z" (via scale) + a
+    // touch of perspective tilt so the camera feels alive rather than flat.
+    state.onViewTween = gsap.fromTo(
+      mediaEl,
+      { y: +rect.height * 0.35, scale: 0.92, rotateX: 2.4, rotateY: 1.2, opacity: 0.18 },
+      {
+        y: 0,
+        scale: 1,
+        rotateX: 0,
+        rotateY: 0,
+        opacity: 1,
+        duration: 1.1,
+        ease: 'power3.out',
+        delay: 0.06,
+      },
+    );
+
+    // Hover: slow camera dolly + accent-colored light sweep passed through
+    // as a `motion` animation on the overlay layers.
+    state.hoverTween = gsap.to(mediaEl, {
+      y: -rect.height * 0.05,
+      scale: 1.015,
+      rotateX: -0.4,
+      rotateY: 0.6,
+      duration: 0.45,
+      ease: 'power2.out',
+      overwrite: 'auto',
+    });
+
+    // Accent sweep — driven in JS so we can key it to the card's palette.
+    gsap.to(mediaEl, {
+      '--accent-sweep-opacity': 0.95,
+      duration: 0.6,
+      ease: 'power2.out',
+      overwrite: 'auto',
+    });
+
+    // Grain leak — subtle filmic texture that appears on hover.
+    gsap.to(mediaEl, {
+      '--accent-grain-opacity': 0.45,
+      duration: 0.7,
+      ease: 'power2.inOut',
+      overwrite: 'auto',
+    });
+
+    // Timecode corner — a small flicker-free exposure counter that fades in.
+    gsap.fromTo(
+      mediaEl,
+      { '--accent-timecode-opacity': 0 },
+      {
+        '--accent-timecode-opacity': 1,
+        duration: 0.5,
+        ease: 'power2.out',
+        overwrite: 'auto',
+      },
+    );
+  }
+}
+
+function cardCameraLeave(card: HTMLElement): void {
+  if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
+
+  const state = (card as HTMLElement & { _cinema?: CardCameraState })._cinema;
+  if (!state) return;
+  const mediaEl = (card as HTMLElement & { _cinemaMedia?: HTMLElement })._cinemaMedia;
+  if (!mediaEl) return;
+
+  const rect = mediaEl.getBoundingClientRect();
+  state.hoverTween?.kill();
+
+  gsap.to(mediaEl, {
+    y: 0,
+    scale: 1,
+    rotateX: 0,
+    rotateY: 0,
+    duration: 0.35,
+    ease: 'power2.out',
+    overwrite: 'auto',
+  });
+
+  gsap.to(mediaEl, {
+    '--accent-sweep-opacity': 0,
+    '--accent-grain-opacity': 0,
+    '--accent-timecode-opacity': 0,
+    duration: 0.4,
+    ease: 'power2.out',
+    overwrite: 'auto',
+  });
+}
+
+function CinematicMediaBox({
+  project,
+  index,
+  choreo,
+  accent,
+}: {
+  project: (typeof portfolioProjects)[0];
+  index: number;
+  choreo: Choreo;
+  accent: string;
+}) {
+  // Bind GSAP channels when available; falls back to pure motion variants otherwise.
+  const gsapChannels = {
+    sweep: (target: Target, accent: string) => {
+      if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
+      gsap.to(target, {
+        '--accent-sweep-opacity': 0.95,
+        duration: 0.6,
+        ease: 'power2.out',
+        overwrite: 'auto',
+      });
+      gsap.to(target, {
+        '--accent-sweep-heavy': 0.25,
+        duration: 0.7,
+        ease: 'power2.inOut',
+        overwrite: 'auto',
+      });
+    },
+    sweepOut: (target: Target) => {
+      if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
+      gsap.to(target, {
+        '--accent-sweep-opacity': 0,
+        '--accent-sweep-heavy': 0,
+        duration: 0.4,
+        ease: 'power2.out',
+        overwrite: 'auto',
+      });
+    },
+    grain: (target: Target) => {
+      if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
+      gsap.to(target, {
+        '--accent-grain-opacity': 0.45,
+        duration: 0.7,
+        ease: 'power2.inOut',
+        overwrite: 'auto',
+      });
+    },
+    grainOut: (target: Target) => {
+      if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
+      gsap.to(target, {
+        '--accent-grain-opacity': 0,
+        duration: 0.4,
+        ease: 'power2.out',
+        overwrite: 'auto',
+      });
+    },
+    timecode: (target: Target) => {
+      if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
+      gsap.fromTo(
+        target,
+        { '--accent-timecode-opacity': 0 },
+        {
+          '--accent-timecode-opacity': 1,
+          duration: 0.5,
+          ease: 'power2.out',
+          overwrite: 'auto',
+        },
+      );
+    },
+    timecodeOut: (target: Target) => {
+      if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
+      gsap.to(target, {
+        '--accent-timecode-opacity': 0,
+        duration: 0.4,
+        ease: 'power2.out',
+        overwrite: 'auto',
+      });
+    },
+  };
+
+  // Root-side accent passed through GSAP only when the camera is active.
+  const mediaRoot = (choreo as Record<string, unknown>)['mediaRoot'] as
+    | HTMLElement
+    | undefined;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const accentAtRoot = mediaRoot && (mediaRoot as any)['_cinemaAccent'] ? (mediaRoot as any)['_cinemaAccent'] : accent;
+
+  return (
+    <div
+      className="absolute top-0 left-0 h-full w-full overflow-hidden"
+      data-card-accent-definition={accent}
+    >
+      {/* Accent-colored film sweep — appears on hover, fades out on leave */}
+      <motion.div
+        className="absolute inset-0"
+        style={{
+          opacity: 0,
+          background: `linear-gradient(108deg, ${accent}00 30%, ${accent}1A 46%, transparent 64%)`,
+          mixBlendMode: 'overlay',
+          // CSS-driven highlight, targeted by GSAP when available
+          '--accent-sweep-opacity': 0,
+          '--accent-sweep-heavy': 0,
+        }}
+        variants={choreo.hoverSweep}
+        initial="hidden"
+        animate={{ opacity: 0 }}
+      />
+
+      {/* Filmic grain leak */}
+      <motion.div
+        className="block h-full w-full"
+        style={{
+          opacity: 0,
+          background:
+            'url("data:image/svg+xml,%3Csvg viewBox=\"0 0 256 256\" xmlns=\"http://www.w3.org/2000/svg\"\u003E%3Cfilter id=\"n\"\u003E%3CfeTurbulence type=\"fractalNoise\" baseFrequency=\"0.9\" numOctaves=\"2\" stitchTiles=\"stitch\"\u003E%3C/filter\u003E%3Crect width=\"100%%\" height=\"100%%\" filter=\"url(%23n)\" opacity=\"0.5\"\u003E%3C/rect\u003E%3C/svg\u003E")',
+          mixBlendMode: 'overlay',
+          '--accent-grain-opacity': 0,
+        }}
+      />
+
+      {/* Accent-tint overlay — subtle vignette keyed to project palette */}
+      <motion.div
+        className="absolute inset-0"
+        style={{
+          background: `radial-gradient(circle at 50% 80%, ${accentAtRoot}12 0%, transparent 60%)`,
+          opacity: 0.25,
+        }}
+      />
+
+      {/* Timecode-style exposure counter — top-right corner */}
+      <motion.div
+        className="absolute top-2 right-2 flex h-5 w-24 items-center justify-between gap-2 rounded bg-black/40 px-2 text-[10px] font-mono text-white/60"
+        style={{
+          opacity: 0,
+          background: `linear-gradient(90deg, ${accent}1A 0%, transparent 40%)`,
+          '--accent-timecode-opacity': 0,
+        }}
+      >
+        <span className="tracking-widest">REC</span>
+        <span style={{ color: accent }} className="tracking-wider">00:00:00</span>
+      </motion.div>
+
+      {/* Accent key-light indicator — bottom-right corner */}
+      <motion.div
+        className="absolute bottom-2 right-2 flex h-4 w-4 items-center justify-center rounded-full"
+        style={{ background: accent }}
+      />
+    </div>
+  );
+}
+
+/**
+ * Worker build keeps this interface compatible when GSAP is not present.
+ * eslint-disable-next-line @typescript-eslint/no-explicit-any
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-interface
+interface gsap {
+  to(
+    target: Target,
+    vars: TweenVars,
+    position?: Position,
+  ): gsap.core.Tween;
+  fromTo(
+    from: Target,
+    to: TweenVars,
+    vars: TweenVars,
+    position?: Position,
+  ): gsap.core.Tween;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+interface gsap.core.Tween {
+  kill(overwrite: string | boolean): void;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type TweenVars = Record<string, any>;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Target = string | HTMLElement | gsap.core.Tween | NodeListOf<HTMLElement>;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Position = string | number | gsap.core.Tween | TweenVars;
 
 /* "Coming soon" placeholder card with animated shimmer */
 function ComingSoonCard({ project, index, choreo }: { project: PortfolioProject; index: number; choreo: Choreo }) {
@@ -298,40 +658,103 @@ function ProjectCard({
         enableMagnetism
         clickEffect
       >
-      <a href={`/portfolio/${project.slug}`} className="flex h-full flex-col">
+              {/* GSAP-driven cinematic camera is wired to the card root here. */}
+      {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+      <a
+        href={`/portfolio/${project.slug}`}
+        className="flex h-full flex-col"
+        data-card-accent-root={accent}
+        onMouseEnter={() => {
+          if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
+          const root = (document.querySelector('[data-card-root]') ?? document) as HTMLElement;
+          cardCameraStart(root, accent);
+        }}
+        onMouseLeave={() => {
+          if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
+          const root = (document.querySelector('[data-card-root]') ?? document) as HTMLElement;
+          cardCameraLeave(root);
+        }}
+      >
         <motion.div
           variants={choreo.media}
           className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-[#0D0D0D] p-4 sm:p-5"
+          data-card-root
         >
-          <motion.div variants={choreo.mock} className="flex h-full w-full items-center justify-center will-change-transform">
-            {project.image ? (
-              <img
-                src={project.image}
-                alt={project.title}
-                loading="lazy"
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <CardTilt maxTilt={3} scale={1.01} className="h-full w-full">
-                <ProjectMockup projectSlug={project.slug} category={project.category} fitHeight />
-              </CardTilt>
-            )}
-          </motion.div>
-          <div className="absolute top-0 left-0 h-[2px] w-0 transition-all duration-500 group-hover:w-full" style={{ backgroundColor: accent }} />
-          {/* Liquid gradient overlay on hover */}
+          {/* Cinematic media layer: parallax camera + accent sweeps + grain + timecode */}
           <motion.div
-            className="absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+            variants={choreo.camera}
+            initial="hidden"
+            whileInView="visible"
+            whileHover={choreo.camera.hoverCamera}
+            viewport={{ once: true, margin: "-40px" }}
+            className="relative z-10 h-full w-full"
             style={{
-              background: `radial-gradient(circle at 50% 80%, ${accent}15 0%, transparent 60%), linear-gradient(to top, #11111190 0%, transparent 50%)`,
+              perspective: 720,
+              transformStyle: 'preserve-3d',
+              transformBox: 'fill-box',
+              // CSS-driven accent channels, targeted by GSAP when present
+              '--accent-sweep-opacity': 0,
+              '--accent-grain-opacity': 0,
+              '--accent-timecode-opacity': 0,
             }}
-          />
-          <div className="absolute right-5 bottom-5 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur-sm opacity-0 transition-all duration-300 group-hover:opacity-100 group-hover:scale-100 scale-90">
-            <ArrowUpRight className="h-4 w-4 text-white/70" />
-          </div>
-        </motion.div>
+            ref={(node) => {
+              if (!node || !project.image) return;
+              (node as HTMLElement & { _cinemaMedia?: HTMLElement })._cinemaMedia = node;
+            }}
+          >
+            <CinematicMediaBox project={project} index={index} choreo={choreo} accent={accent} />
+
+            <motion.div variants={choreo.mock} className="flex h-full w-full items-center justify-center will-change-transform">
+              {project.image ? (
+                <img
+                  src={project.image}
+                  alt={project.title}
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <CardTilt maxTilt={3} scale={1.01} className="h-full w-full">
+                  <ProjectMockup projectSlug={project.slug} category={project.category} fitHeight />
+                </CardTilt>
+              )}
+            </motion.div>
+
+            {/* Per-card accent bar along the top edge */}
+            <div className="absolute top-0 left-0 h-[2px] w-0 transition-all duration-500 group-hover:w-full" style={{ backgroundColor: accent }} />
+
+            {/* Liquid gradient overlay on hover */}
+            {/* Liquid gradient overlay on hover — pulled inside `CinematicMediaBox` when GSAP drives the camera. */}
+
+            {/* Reveal-up indicator */}
+            <div className="absolute right-5 bottom-5 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 backdrop-blur-sm opacity-0 transition-all duration-300 group-hover:opacity-100 group-hover:scale-100 scale-90">
+              <ArrowUpRight className="h-4 w-4 text-white/70" />
+            </div>
+
+            {/* Timecode-style exposure counter — corner composited through media layer */}
+            <motion.div
+              className="absolute top-2 right-2 flex h-5 w-24 items-center justify-between gap-2 rounded bg-black/40 px-2 text-[10px] font-mono text-white/60"
+              style={{
+                opacity: 0,
+                background: `linear-gradient(90deg, ${accent}1A 0%, transparent 40%)`,
+              }}
+              animate={{ opacity: 0 }}
+              whileHover={{ opacity: 1, transition: { duration: 0.4 } }}
+            >
+              <span className="tracking-widest">REC</span>
+              <span style={{ color: accent }} className="tracking-wider">00:00:00</span>
+            </motion.div>
+
+            {/* Accent key-light indicator — bottom-right corner */}
+            <motion.div
+              className="absolute bottom-2 right-2 flex h-4 w-4 items-center justify-center rounded-full"
+              style={{ background: accent }}
+            />
+          </motion.div>
         <div className="flex flex-1 flex-col p-5 sm:p-6">
           <motion.div variants={choreo.item} className="mb-2 flex items-center gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-wider" style={{ color: accent }}>{project.category}</span>
+        {/* Per-card accent color used by the cinematic light sweep + overlays */
+        <span aria-hidden="true" className="sr-only" data-card-accent-definition={accent} />
             <span className="text-[11px] text-white/10">&middot;</span>
             <span className="text-[11px] text-white/25">{project.year}</span>
           </motion.div>

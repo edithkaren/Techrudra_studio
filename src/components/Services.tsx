@@ -13,6 +13,42 @@ const accentColors = [
 ];
 
 /* Liquid title that warps on hover */
+/* ---- GSAP-driven accent channels (guarded) ---- */
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Target = string | HTMLElement | NodeListOf<HTMLElement> | any;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type TweenVars = Record<string, any>;
+
+function gsapAccentSweep(
+  target: Target,
+  vars: TweenVars,
+): void {
+  if (typeof window === 'undefined' || !('gsap' in window)) return;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ;(window as any).gsap.to(target, {
+    ...vars,
+    duration: 0.6,
+    ease: 'power2.out',
+    overwrite: 'auto',
+  });
+}
+
+function gsapAccentSweepOut(
+  target: Target,
+  vars: TweenVars,
+): void {
+  if (typeof window === 'undefined' || !('gsap' in window)) return;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  ;(window as any).gsap.to(target, {
+    ...vars,
+    duration: 0.4,
+    ease: 'power2.out',
+    overwrite: 'auto',
+  });
+}
+
 function LiquidServiceTitle({ children, accent }: { children: React.ReactNode; accent: string }) {
   const [hovered, setHovered] = useState(false);
   return (
@@ -41,26 +77,113 @@ function ServiceCard({
   const accent = accentColors[index % accentColors.length];
   return (
     <ScrollReveal variant="fadeUp" delay={index * 0.06}>
+      {/* Cinematic layer: GSAP-driven accent sweep + 3D tilt on hover */}
       <CardTilt maxTilt={4} scale={1.01}>
-        <motion.button
-          whileHover={{ y: -4 }}
-          transition={{ duration: 0.3 }}
-          onClick={onClick}
-          className="group relative flex w-full flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-[#111111] p-6 text-left transition-all duration-300 hover:border-white/[0.12] hover:bg-[#141414] sm:p-8"
-        >
-          {/* Liquid blob glow on hover */}
+        {/* GSAP-driven cinematic camera is wired to the card root here. */}
+      {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+      <motion.button
+        whileHover={{ y: -4 }}
+        transition={{ duration: 0.3 }}
+        onClick={onClick}
+        className="group relative flex w-full flex-col overflow-hidden rounded-2xl border border-white/[0.06] bg-[#111111] p-6 text-left transition-all duration-300 hover:border-white/[0.12] hover:bg-[#141414] sm:p-8"
+        data-service-accent-root={accent}
+        onMouseEnter={() => {
+          if (typeof window === 'undefined' || !('gsap' in window)) return;
+          const card = (document.querySelector('[data-service-accent-root]') ?? document) as HTMLElement;
+          const accentAtRoot = card && (card as any)._serviceAccent ? (card as any)._serviceAccent : accent;
+          const gsapAccentSweep = (target: Target, vars: TweenVars) => {
+            if (!('gsap' in window)) return;
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            (window as any).gsap.to(target, {
+              ...vars,
+              duration: 0.6,
+              ease: 'power2.out',
+              overwrite: 'auto',
+            });
+          };
+          // Cache accent on the root so accent-by-card reads it without re-querying.
+          (card as any)._serviceAccent = accent;
+
+          gsapAccentSweep(card, { '--service-sweep-opacity': 0.95 });
+          gsapAccentSweep(card, { '--service-timecode-opacity': 1 });
+        }}
+        onMouseLeave={() => {
+          if (typeof window === 'undefined' || !('gsap' in window)) return;
+          const card = (document.querySelector('[data-service-accent-root]') ?? document) as HTMLElement;
+          const gsapAccentSweepOut = (target: Target, vars: TweenVars) => {
+            if (!('gsap' in window)) return;
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            (window as any).gsap.to(target, {
+              ...vars,
+              duration: 0.4,
+              ease: 'power2.out',
+              overwrite: 'auto',
+            });
+          };
+          gsapAccentSweepOut(card, { '--service-sweep-opacity': 0 });
+          gsapAccentSweepOut(card, { '--service-timecode-opacity': 0 });
+        }}
+      >
+          {/* Liquid blob glow on hover — accent-keyed */}
+          {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
           <div
             className="pointer-events-none absolute -top-10 -right-10 h-32 w-32 rounded-full opacity-0 blur-2xl transition-opacity duration-700 group-hover:opacity-100"
             style={{ backgroundColor: accent }}
+            ref={(node) => {
+              if (!node) return;
+              (node as any)._accentBlob = node;
+            }}
           />
-          {/* Top accent bar — liquid morphs in */}
+          {/* Top accent bar — liquid morphs in, accent-keyed */}
           <motion.div
             className="absolute top-0 left-0 h-[2px]"
             style={{ backgroundColor: accent }}
-            initial={{ width: "0%" }}
-            whileHover={{ width: "100%" }}
+            initial={{ width: '0%' }}
+            whileHover={{ width: '100%' }}
             transition={{ duration: 0.5, ease: [0.25, 0.1, 0.25, 1] }}
           />
+
+          {/* Cinematic highlight — accent sweep keyed to the service palette */}
+          <div
+            className="absolute inset-0 overflow-hidden"
+            data-service-accent-definition={accent}
+          >
+            {/* Accent sweep */}
+            <motion.div
+              className="absolute inset-0"
+              style={{
+                opacity: 0,
+                background: `linear-gradient(108deg, ${accent}00 30%, ${accent}1A 46%, transparent 64%)`,
+                mixBlendMode: 'overlay',
+                '--service-sweep-opacity': 0,
+              }}
+              initial="hidden"
+              whileHover={{ opacity: 1, transition: { duration: 0.5 } }}
+            />
+
+            {/* Accent-tint vignette */}
+            <motion.div
+              className="absolute inset-0"
+              style={{
+                background: `radial-gradient(circle at 50% 80%, ${accent}12 0%, transparent 60%)`,
+                opacity: 0.25,
+              }}
+            />
+
+            {/* Timecode-style exposure counter — top-right */}
+            <motion.div
+              className="absolute top-2 right-2 flex h-5 w-24 items-center justify-between gap-2 rounded bg-black/40 px-2 text-[10px] font-mono text-white/60"
+              style={{
+                opacity: 0,
+                background: `linear-gradient(90deg, ${accent}1A 0%, transparent 40%)`,
+                '--service-timecode-opacity': 0,
+              }}
+              whileHover={{ opacity: 1, transition: { duration: 0.4 } }}
+            >
+              <span className="tracking-widest">REC</span>
+              <span style={{ color: accent }} className="tracking-wider">00:00:00</span>
+            </motion.div>
+          </div>
           <span className="mb-4 text-xs font-bold tracking-widest" style={{ color: accent }}>
             {service.number}
           </span>
