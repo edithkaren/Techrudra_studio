@@ -514,7 +514,7 @@ interface gsap {
     vars: TweenVars,
     position?: Position,
   ): gsap.core.Tween;
-  fromTo(
+    fromTo(
     from: Target,
     to: TweenVars,
     vars: TweenVars,
@@ -543,21 +543,12 @@ type Target = string | HTMLElement | gsap.core.Tween | NodeListOf<HTMLElement>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Position = string | number | gsap.core.Tween | TweenVars;
 
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-interface gsap.core.Tween {
-  kill(overwrite: string | boolean): void;
-}
-
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type TweenVars = Record<string, any>;
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Target = string | HTMLElement | gsap.core.Tween | NodeListOf<HTMLElement>;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Position = string | number | gsap.core.Tween | TweenVars;
+
 
 
 
