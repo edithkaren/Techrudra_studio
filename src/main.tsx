@@ -12,20 +12,20 @@ import { BrowserRouter, Route, Routes, useLocation } from "react-router";
 import "./index.css";
 
 // Lazy load route components for better code splitting
-const Landing = lazy(() => import("./pages/Landing.tsx"));
-const AuthPage = lazy(() => import("./pages/AuthPage.tsx"));
-const Dashboard = lazy(() => import("./pages/Dashboard.tsx"));
-const PortfolioDetail = lazy(() => import("./pages/PortfolioDetail.tsx"));
-const BookingPage = lazy(() => import("./pages/BookingPage.tsx"));
-const OffersPage = lazy(() => import("./pages/OffersPage.tsx"));
-const AboutPage = lazy(() => import("./pages/AboutPage.tsx"));
+const Landing = lazy(() => import("@/pages/Landing.tsx"));
+const AuthPage = lazy(() => import("@/pages/AuthPage.tsx"));
+const Dashboard = lazy(() => import("@/pages/Dashboard.tsx"));
+const PortfolioDetail = lazy(() => import("@/pages/PortfolioDetail.tsx"));
+const BookingPage = lazy(() => import("@/pages/BookingPage.tsx"));
+const OffersPage = lazy(() => import("@/pages/OffersPage.tsx"));
+const AboutPage = lazy(() => import("@/pages/AboutPage.tsx"));
 const TermsPage = lazy(() =>
-  import("./pages/LegalPages.tsx").then((m) => ({ default: m.TermsPage })),
+  import("@/pages/LegalPages.tsx").then((m) => ({ default: m.TermsPage })),
 );
 const PrivacyPage = lazy(() =>
-  import("./pages/LegalPages.tsx").then((m) => ({ default: m.PrivacyPage })),
+  import("@/pages/LegalPages.tsx").then((m) => ({ default: m.PrivacyPage })),
 );
-const NotFound = lazy(() => import("./pages/NotFound.tsx"));
+const NotFound = lazy(() => import("@/pages/NotFound.tsx"));
 
 // Simple loading fallback for route transitions
 function RouteLoading() {
