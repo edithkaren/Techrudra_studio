@@ -229,8 +229,8 @@ function accentByCard(card: HTMLElement): string {
  */
 interface CardCameraState {
   active: boolean;
-  onViewTween: gsap.core.Tween | null;
-  hoverTween: gsap.core.Tween | null;
+  onViewTween: GsapTween | null;
+  hoverTween: GsapTween | null;
 }
 
 function cardCameraCleanup(card: HTMLElement): void {
@@ -513,44 +513,28 @@ interface gsap {
     target: Target,
     vars: TweenVars,
     position?: Position,
-  ): gsap.core.Tween;
-    fromTo(
+  ): GsapTween;
+  fromTo(
     from: Target,
     to: TweenVars,
     vars: TweenVars,
     position?: Position,
-  ): gsap.core.Tween;
-    fromTo(
-    target: Target,
-    fromVars: TweenVars,
-    toVars: TweenVars,
-    vars: TweenVars,
-    position?: Position,
-  ): gsap.core.Tween;
+  ): GsapTween;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-interface gsap.core.Tween {
-  kill(overwrite: string | boolean): void;
+interface GsapTween {
+  kill(...args: any[]): any;
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type TweenVars = Record<string, any>;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Target = string | HTMLElement | gsap.core.Tween | NodeListOf<HTMLElement>;
+type Target = string | HTMLElement | GsapTween | NodeListOf<HTMLElement>;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Position = string | number | gsap.core.Tween | TweenVars;
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Target = string | HTMLElement | gsap.core.Tween | NodeListOf<HTMLElement>;
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type Position = string | number | gsap.core.Tween | TweenVars;
-
-
-
+type Position = string | number | GsapTween | TweenVars;
 
 /* "Coming soon" placeholder card with animated shimmer */
 function ComingSoonCard({ project, index, choreo }: { project: PortfolioProject; index: number; choreo: Choreo }) {
@@ -690,7 +674,8 @@ function ProjectCard({
             cardCameraLeave(root, accent);
           }}
         >
-          <motion.div
+        </a >
+        <motion.div
             variants={choreo.media}
             className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-[#0D0D0D] p-4 sm:p-5"
             data-card-root
