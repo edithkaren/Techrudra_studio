@@ -1,4 +1,4 @@
-import { motion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
 import { ArrowRight } from "lucide-react";
@@ -25,7 +25,8 @@ function FeaturedProject({
   const isReversed = index % 2 === 1;
 
   const ref = useRef<HTMLDivElement>(null);
-    const { scrollYProgress } = useScroll({
+  const frameRef = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({
     target: ref,
     offset: ["start end", "end start"],
   });
@@ -128,95 +129,7 @@ function FeaturedProject({
     };
   }, [reduce]);
 
-  // Cinematic camera-pack: accent sweep, grain, and timecode, keyed to the
-  // project palette. Falls back to pure CSS motion when reduced motion is set.
-  const reduce = useReducedMotion() ?? false;
-  const [accentSweep, setAccentSweep] = useState(0);
-  const [grainOp, setGrainOp] = useState(0);
-  const [timecode, setTimecode] = useState(0);
 
-  useEffect(() => {
-    if (reduce) return;
-    const t1 = gsap.to(ref.current ?? {}, {
-      '--featured-sweep-opacity': 1,
-      duration: 0.6,
-      ease: 'power2.out',
-      paused: true,
-    });
-    const t2 = gsap.to(ref.current ?? {}, {
-      '--featured-grain-opacity': 0.45,
-      duration: 0.7,
-      ease: 'power2.inOut',
-      paused: true,
-    });
-    const t3 = gsap.fromTo(
-      ref.current ?? {},
-      { '--featured-timecode-opacity': 0 },
-      {
-        '--featured-timecode-opacity': 1,
-        duration: 0.5,
-        ease: 'power2.out',
-        paused: true,
-      },
-    );
-
-    // Start when the mockup enters view (scroll-driven); fall back to hover.
-    const onView = () => {
-      t1.play();
-      t2.play();
-      t3.play();
-    };
-    const onLeave = () => {
-      t1.reverse();
-      t2.reverse();
-      t3.reverse();
-    };
-
-    const el = ref.current;
-    if (!el) return;
-
-    // Scroll-driven: start when mockup crosses the viewport top 20% threshold
-    const section = el.closest('[data-featured]');
-    if (section) {
-      const onScroll = () => {
-        const rect = el.getBoundingClientRect();
-        const vh = window.innerHeight;
-        const ratio = (rect.top + rect.height / 2) / vh;
-        if (ratio < 0.75 && ratio > 0.05) {
-          onView();
-        } else {
-          onLeave();
-        }
-      };
-      window.addEventListener('scroll', onScroll, { passive: true });
-      return () => {
-        window.removeEventListener('scroll', onScroll);
-        t1.kill();
-        t2.kill();
-        t3.kill();
-      };
-    }
-
-    // Fallback: hover-driven on the mockup frame
-    const frame = el.querySelector('[data-featured-frame]');
-    if (frame instanceof HTMLElement) {
-      frame.addEventListener('mouseenter', onView);
-      frame.addEventListener('mouseleave', onLeave);
-      return () => {
-        frame.removeEventListener('mouseenter', onView);
-        frame.removeEventListener('mouseleave', onLeave);
-        t1.kill();
-        t2.kill();
-        t3.kill();
-      };
-    }
-    return () => {
-      t1.kill();
-      t2.kill();
-      t3.kill();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reduce]);
 
   return (
     <div
@@ -290,15 +203,15 @@ function FeaturedProject({
             scale: mockupScale,
             rotate: mockupRotate,
             opacity: mockupOpacity,
-            transform: (v: { y: number; scale: number; rotate: number }) =>
-              `translateY(${v.y}px) scale(${v.scale}) rotate(${v.rotate}deg)`,
+            transform: ((v: { y: number; scale: number; rotate: number }) =>
+              `translateY(${v.y}px) scale(${v.scale}) rotate(${v.rotate}deg)`) as any,
             perspective: 1200,
             transformStyle: 'preserve-3d',
             // Cinematic accent channels targeted by GSAP when available
             '--featured-sweep-opacity': accentSweep,
             '--featured-grain-opacity': grainOp,
             '--featured-timecode-opacity': timecode,
-          }}
+          } as any}
           transition={{
             type: 'spring',
             stiffness: 220,
@@ -417,7 +330,7 @@ export default function FeaturedShowcase() {
         className="absolute inset-0 pointer-events-none"
         initial={{ opacity: 0 }}
         animate={{ opacity: 0 }}
-        transition={{ duration: 0.6, ease: 'power2.out' }}
+        transition={{ duration: 0.6, ease: 'power2.out' as any }}
       >
         <div className="absolute inset-0 h-px bg-gradient-to-r from-transparent via-[#A78BFA]/20 to-transparent" />
       </motion.div>

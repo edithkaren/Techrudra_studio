@@ -130,7 +130,7 @@ function ServiceCard({
                 background: `linear-gradient(108deg, ${accent}00 30%, ${accent}1A 46%, transparent 64%)`,
                 mixBlendMode: 'overlay',
                 '--service-sweep-opacity': 0,
-              }}
+              } as any}
               initial="hidden"
               whileHover={{ opacity: 1, transition: { duration: 0.5 } }}
             />
@@ -151,7 +151,7 @@ function ServiceCard({
                 opacity: 0,
                 background: `linear-gradient(90deg, ${accent}1A 0%, transparent 40%)`,
                 '--service-timecode-opacity': 0,
-              }}
+              } as any}
               whileHover={{ opacity: 1, transition: { duration: 0.4 } }}
             >
               <span className="tracking-widest">REC</span>

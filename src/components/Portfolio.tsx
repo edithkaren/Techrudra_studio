@@ -24,7 +24,7 @@ const VIOLET_RGB = "167, 139, 250"; // #A78BFA — theme accent for MagicBento e
 // Cinematic camera switch. GSAP ships in this build, so we can use it for
 // per-card camera moves; fall back to Framer Motion so the section never
 // degrades if GSAP is ever removed.
-const MAGIC_BENTO_CINEMATIC = 'framer';
+const MAGIC_BENTO_CINEMATIC: 'framer' | 'gsap' = 'framer';
 
 const accentColors: Record<string, string> = {
   Websites: "#A78BFA", AI: "#60A5FA", Branding: "#FB923C",
@@ -57,6 +57,8 @@ interface Choreo {
     visible: TargetAndTransition;
     hoverCamera: TargetAndTransition;
   };
+  hoverSweep: Variants;
+  mediaRoot?: HTMLElement;
 }
 
 function buildChoreography(reduced: boolean): Choreo {
@@ -88,6 +90,12 @@ function buildChoreography(reduced: boolean): Choreo {
       tags: group,
       tag: fade,
       exitCard: { opacity: 0, transition: { duration: 0.2 } },
+      camera: {
+        hidden: { opacity: 0, y: 20, scale: 0.95 },
+        visible: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.4 } },
+        hoverCamera: { y: -4, scale: 1.01, transition: { duration: 0.3 } },
+      },
+      hoverSweep: fade,
     };
   }
 
@@ -329,7 +337,7 @@ function cardCameraLeave(card: HTMLElement): void {
   const rect = mediaEl.getBoundingClientRect();
   state.hoverTween?.kill();
 
-  gsap.to(mediaEl, {
+  gsap.to(mediaEl as any, {
     y: 0,
     scale: 1,
     rotateX: 0,
@@ -430,12 +438,10 @@ function CinematicMediaBox({
   };
 
   // Root-side accent passed through GSAP only when the camera is active.
-  const mediaRoot = (choreo as Record<string, unknown>)['mediaRoot'] as
+  const mediaRoot = (choreo as unknown as Record<string, unknown>)['mediaRoot'] as
     | HTMLElement
     | undefined;
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const accentAtRoot = mediaRoot && (mediaRoot as any)['_cinemaAccent'] ? (mediaRoot as any)['_cinemaAccent'] : accent;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const accentAtRoot = mediaRoot && (mediaRoot as any)['_cinemaAccent'] ? (mediaRoot as any)['_cinemaAccent'] : accent;
 
@@ -454,7 +460,7 @@ function CinematicMediaBox({
           // CSS-driven highlight, targeted by GSAP when available
           '--accent-sweep-opacity': 0,
           '--accent-sweep-heavy': 0,
-        }}
+        } as any}
         variants={choreo.hoverSweep}
         initial="hidden"
         animate={{ opacity: 0 }}
@@ -469,7 +475,7 @@ function CinematicMediaBox({
             'url("data:image/svg+xml,%3Csvg viewBox=\"0 0 256 256\" xmlns=\"http://www.w3.org/2000/svg\"\u003E%3Cfilter id=\"n\"\u003E%3CfeTurbulence type=\"fractalNoise\" baseFrequency=\"0.9\" numOctaves=\"2\" stitchTiles=\"stitch\"\u003E%3C/filter\u003E%3Crect width=\"100%%\" height=\"100%%\" filter=\"url(%23n)\" opacity=\"0.5\"\u003E%3C/rect\u003E%3C/svg\u003E")',
           mixBlendMode: 'overlay',
           '--accent-grain-opacity': 0,
-        }}
+        } as any}
       />
 
       {/* Accent-tint overlay — subtle vignette keyed to project palette */}
@@ -488,7 +494,7 @@ function CinematicMediaBox({
           opacity: 0,
           background: `linear-gradient(90deg, ${accent}1A 0%, transparent 40%)`,
           '--accent-timecode-opacity': 0,
-        }}
+        } as any}
       >
         <span className="tracking-widest">REC</span>
         <span style={{ color: accent }} className="tracking-wider">00:00:00</span>
@@ -671,7 +677,7 @@ function ProjectCard({
             if (MAGIC_BENTO_CINEMATIC !== 'gsap') return;
             const root = (document.querySelector('[data-card-root]') ?? null) as HTMLElement | null;
             if (!root) return;
-            cardCameraLeave(root, accent);
+            cardCameraLeave(root);
           }}
         >
         </a >
@@ -696,7 +702,7 @@ function ProjectCard({
                 '--accent-sweep-opacity': 0,
                 '--accent-grain-opacity': 0,
                 '--accent-timecode-opacity': 0,
-              }}
+              } as any}
               ref={(node) => {
                 if (!node || !project.image) return;
                 (node as HTMLElement & { _cinemaMedia?: HTMLElement })._cinemaMedia = node;
@@ -806,14 +812,9 @@ export default function Portfolio() {
   const gridRef = useRef<HTMLDivElement | null>(null);
   const filtered = active === "All" ? portfolioProjects : portfolioProjects.filter((p) => p.category === active);
 
-  const reduce = useReducedMotion() ?? false;
-  const choreo = useMemo(() => buildChoreography(reduce), [reduce]);
-  const gridRef = useRef<HTMLDivElement | null>(null);
-  const filtered = active === "All" ? portfolioProjects : portfolioProjects.filter((p) => p.category === active);
-
   return (
     <section id="portfolio" className="bg-[#0A0A0A] px-6 py-24 sm:py-32 lg:px-10 relative min-h-screen">
-      <GlobalSpotlight />
+      <GlobalSpotlight gridRef={gridRef} />
       <div className="mx-auto max-w-7xl relative">
         {/* Header choreography: letters → words → drawn rule */}
         <motion.div
