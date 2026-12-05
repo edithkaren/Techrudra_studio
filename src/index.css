@@ -178,4 +178,16 @@
   .text-white-tertiary {
     color: #555555;
   }
+
+  /* Loader keyframes — scoped to the loader overlay */
+  @keyframes loader-orbit {
+    to { transform: rotate(360deg); }
+  }
+  @keyframes loader-glitch {
+    0% { transform: translateX(0); opacity: 0.6; }
+    25% { transform: translateX(-2px); opacity: 0.3; }
+    50% { transform: translateX(2px); opacity: 0.7; }
+    75% { transform: translateX(-1px); opacity: 0.4; }
+    100% { transform: translateX(0); opacity: 0.6; }
+  }
 }
