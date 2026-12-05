@@ -7,6 +7,7 @@ import { ConvexReactClient } from "convex/react";
 import React, { StrictMode, useEffect, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import SplashCursor from "./components/SplashCursor";
+import Loader from "./components/Loader";
 import StudioChat from "./components/ai/StudioChat";
 import { BrowserRouter, Route, Routes, useLocation } from "react-router";
 import "./index.css";
@@ -126,6 +127,7 @@ createRoot(document.getElementById("root")!).render(
       <ToolbarErrorBoundary>
         <VlyToolbar />
       </ToolbarErrorBoundary>
+      <Loader />
       <ConvexAuthProvider client={convex}>
         <BrowserRouter>
           <RouteSyncer />
